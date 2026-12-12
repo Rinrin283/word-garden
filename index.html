@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ことばの庭</title>
+<meta name="claude:search" content="新しく知った言葉を植えて育てる、庭の形をした単語帳アプリ。言葉・意味・出典・補足を任意で入力して保存し、水やりボタンで植物が芽から花、木へ育つ。キーワードや日付で検索できる。言葉貯金やボキャブラリーノートに近い。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8f5e1; --sky:#d6efff; --surface:#fffdf6; --ink:#2b3a2a; --sub:#68786a; --line:#cfe3c6;
+  --leaf:#3e9b55; --leaf-ink:#fff; --sun:#ffd166; --pink:#ff8fa3; --mark:#ffe58a; --danger:#c0392b;
+  --soil:#8a5a35;
+  --font:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+  color-scheme:light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#142018; --sky:#1b2d3a; --surface:#1d2c21; --ink:#e7f2e4; --sub:#9db59f; --line:#2f4535;
+    --leaf:#6fcf86; --leaf-ink:#0d2314; --mark:#6b5a12; --danger:#ff8f80; --soil:#c28a5c; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#142018; --sky:#1b2d3a; --surface:#1d2c21; --ink:#e7f2e4; --sub:#9db59f; --line:#2f4535;
+  --leaf:#6fcf86; --leaf-ink:#0d2314; --mark:#6b5a12; --danger:#ff8f80; --soil:#c28a5c; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 var(--font)}
+.sky{background:linear-gradient(var(--sky),var(--bg));padding:26px 16px 10px}
+.wrap{max-width:820px;margin:0 auto;padding:0 16px 64px}
+.sky .in{max-width:788px;margin:0 auto}
+h1{font:700 30px/1.3 var(--font);margin:0}
+h1 .sun{display:inline-block;animation:spin 24s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lead{margin:2px 0 0;color:var(--sub);font-size:14px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.chip{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:2px 14px;font-size:14px;font-weight:500}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 5px 0 var(--line)}
+.panel h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;color:var(--sub);margin:0 0 3px}
+input,textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:8px 12px}
+select{width:auto;padding:3px 10px}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+textarea{resize:vertical;min-height:60px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+.word-in{font-size:22px;font-weight:700}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;cursor:pointer;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 16px}
+button.primary{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink);font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+button.primary:active{transform:translateY(2px);box-shadow:none}
+button.small{padding:2px 12px;font-size:13px;color:var(--sub)}
+button.water{border-color:#7cc4f0;color:#2b86c5}
+button.danger{color:var(--danger);border-color:var(--danger)}
+.msg{font-size:13px;color:var(--sub)}
+.tools{margin:22px 0 12px;display:flex;flex-direction:column;gap:8px}
+.dates{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--sub)}
+.dates input{width:auto;padding:4px 10px}
+.status{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--sub)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:22px 22px 14px 14px;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.plant{font-size:50px;line-height:1;text-align:center;padding:14px 0 0;min-height:70px;transform-origin:bottom center}
+.plant.pop{animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(.3)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+.soil{background:var(--soil);height:8px;margin:0 22px;border-radius:0 0 8px 8px;opacity:.85}
+.body{padding:10px 14px 12px;display:flex;flex-direction:column;flex:1}
+.card h3{margin:0;font-size:21px;line-height:1.4;word-break:break-word}
+.meaning{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}
+.src{margin:8px 0 0;font-size:13px;color:var(--leaf);font-weight:700;word-break:break-word}
+.note{margin:6px 0 0;font-size:13px;color:var(--sub);white-space:pre-wrap;word-break:break-word}
+.foot{margin-top:auto;padding-top:10px}
+.foot time{display:block;font-size:12px;color:var(--sub)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
+.empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:34px 12px;border:2px dashed var(--line);border-radius:22px}
+.backup{margin-top:26px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.where{margin-top:8px;font-size:12px;color:var(--sub);text-align:center}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){h1 .sun{animation:none}.plant.pop{animation:none}}
+</style>
+</head>
+<body>
+<div class="sky"><div class="in">
+  <h1><span class="sun">☀️</span> ことばの庭</h1>
+  <p class="lead">知った言葉を植えて、見返して水をやると育ちます。</p>
+  <div class="stats"><span class="chip" id="s-total"></span><span class="chip" id="s-bloom"></span></div>
+</div></div>
+
+<div class="wrap">
+  <section class="panel" aria-label="言葉を植える">
+    <h2>🌱 新しい言葉を植える</h2>
+    <div class="grid">
+      <div class="full"><label for="f-word">言葉</label><input id="f-word" class="word-in" autocomplete="off"></div>
+      <div class="full"><label for="f-meaning">意味</label><textarea id="f-meaning"></textarea></div>
+      <div class="full"><label for="f-source">著書／テーマ</label><input id="f-source" autocomplete="off"></div>
+      <div class="full"><label for="f-note">補足</label><textarea id="f-note"></textarea></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="save">植える</button>
+      <button id="cancel" hidden>編集をやめる</button>
+      <span class="msg" id="msg" role="status">どの項目も空のままでOKです。</span>
+    </div>
+  </section>
+
+  <section class="tools" aria-label="庭を探す">
+    <input id="q" type="search" placeholder="🔍 言葉・意味・出典・補足・日付で探す（例：2026/12）">
+    <div class="dates">
+      <span>植えた日</span>
+      <input id="d-from" type="date" aria-label="開始日"><span>〜</span><input id="d-to" type="date" aria-label="終了日">
+      <button class="small" id="clear">クリア</button>
+    </div>
+    <div class="status">
+      <span id="count"></span>
+      <label style="margin:0">並び順 <select id="sort"><option value="new">新しい順</option><option value="old">古い順</option><option value="grown">よく育った順</option><option value="word">五十音順</option></select></label>
+    </div>
+  </section>
+
+  <div class="cards" id="list"></div>
+
+  <div class="backup">
+    <button class="small" id="export">バックアップを書き出す</button>
+    <button class="small" id="import">バックアップを読み込む</button>
+    <input id="file" type="file" accept="application/json" hidden>
+  </div>
+  <p class="where" id="where"></p>
+</div>
+
+<script>
+(function(){
+  var KEY="kotoba-note-v1", FLOWERS=["🌷","🌻","🌼","🌸","🌺","🪻"];
+  var items=[], editId=null, pendingDelete=null, col=null, popId=null;
+  var $=function(id){return document.getElementById(id)};
+  var F={word:$("f-word"),meaning:$("f-meaning"),source:$("f-source"),note:$("f-note")};
+
+  /* ---------- 保存 ---------- */
+  function loadLocal(){try{var a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+  function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+  function plain(it){return {word:it.word||"",meaning:it.meaning||"",source:it.source||"",note:it.note||"",at:it.at,water:it.water||0}}
+  function write(it){ if(col){col.doc(it.id).set(plain(it)).catch(function(){say("保存に失敗しました。もう一度試してください。")})} else saveLocal() }
+  function remove(id){ if(col){col.doc(id).delete().catch(function(){say("削除に失敗しました。")})} else saveLocal() }
+
+  function connect(){
+    Promise.all([claude.use("db"),claude.use("user")]).then(function(r){
+      var db=r[0],user=r[1]; if(!db||!user) return null;
+      return user.id().then(function(id){
+        if(!id) return null;
+        col=db.collection("data/users/"+id);
+        var migrated=false;
+        col.onSnapshot(function(snap){
+          var remote=snap.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o});
+          if(!snap.metadata.fromCache && !migrated){
+            migrated=true;
+            var have={};remote.forEach(function(x){have[x.id]=1});
+            var mine=items.filter(function(x){return !have[x.id]});
+            if(mine.length){mine.forEach(function(x){col.doc(x.id).set(plain(x))});remote=remote.concat(mine)}
+            try{localStorage.removeItem(KEY)}catch(e){}
+          }
+          items=remote; render(); where();
+        },function(){say("保存先につながりませんでした。この端末にだけ保存されます。");col=null;where()});
+      });
+    }).catch(function(){});
+  }
+  function where(){$("where").textContent=col?"🔒 あなたのアカウントに自動で保存されています（別の端末でも開けます）":"この端末のブラウザにだけ保存されています。バックアップをおすすめします。"}
+
+  /* ---------- 表示 ---------- */
+  function say(t){$("msg").textContent=t}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function p2(n){return (n<10?"0":"")+n}
+  function fmt(t){var d=new Date(t);return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()+" "+p2(d.getHours())+":"+p2(d.getMinutes())}
+  function dateText(t){var d=new Date(t),y=d.getFullYear(),m=d.getMonth()+1,dd=d.getDate();
+    return [y+"/"+m+"/"+dd,y+"/"+p2(m)+"/"+p2(dd),y+"-"+p2(m)+"-"+p2(dd),y+"年"+m+"月"+dd+"日",m+"/"+dd].join(" ")}
+  function dayKey(t){var d=new Date(t);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
+  function hash(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
+  function plantOf(it){var w=it.water||0; if(w<1)return"🌱"; if(w<3)return"🌿"; if(w<6)return FLOWERS[hash(it.id)%FLOWERS.length]; return"🌳"}
+
+  function terms(){return $("q").value.trim().toLowerCase().split(/[\s　]+/).filter(Boolean)}
+  function hl(text,ts){
+    if(!text) return "";
+    var s=esc(text); if(!ts.length) return s;
+    var pat=ts.map(function(t){return esc(t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}).join("|");
+    try{return s.replace(new RegExp(pat,"gi"),function(m){return "<mark>"+m+"</mark>"})}catch(e){return s}
+  }
+
+  function render(){
+    var ts=terms(),from=$("d-from").value,to=$("d-to").value,sort=$("sort").value;
+    var list=items.filter(function(it){
+      var k=dayKey(it.at); if(from&&k<from)return false; if(to&&k>to)return false;
+      if(!ts.length)return true;
+      var hay=[it.word,it.meaning,it.source,it.note,dateText(it.at)].join("\n").toLowerCase();
+      return ts.every(function(t){return hay.indexOf(t)>-1});
+    });
+    list.sort(function(a,b){
+      if(sort==="old")return a.at-b.at;
+      if(sort==="grown")return (b.water||0)-(a.water||0)||b.at-a.at;
+      if(sort==="word")return (a.word||"￿").localeCompare(b.word||"￿","ja");
+      return b.at-a.at;
+    });
+    var bloom=items.filter(function(x){return (x.water||0)>=3}).length;
+    $("s-total").textContent="🪴 "+items.length+"個の言葉";
+    $("s-bloom").textContent="🌸 "+bloom+"個が開花";
+    var filtered=ts.length||from||to;
+    $("count").textContent=filtered?(items.length+"個中 "+list.length+"個"):"";
+    if(!list.length){
+      $("list").innerHTML='<div class="empty">'+(items.length?"見つかりません。検索語や日付を変えてみてください。":"庭はまだ空っぽです。上のフォームに最初の言葉を植えてみましょう 🌱")+'</div>';
+      return;
+    }
+    $("list").innerHTML=list.map(function(it){
+      var del=pendingDelete===it.id, w=it.water||0;
+      return '<article class="card">'+
+        '<div class="plant'+(popId===it.id?' pop':'')+'" aria-hidden="true">'+plantOf(it)+'</div><div class="soil"></div>'+
+        '<div class="body">'+
+        (it.word?'<h3>'+hl(it.word,ts)+'</h3>':'')+
+        (it.meaning?'<p class="meaning">'+hl(it.meaning,ts)+'</p>':'')+
+        (it.source?'<p class="src">'+hl(it.source,ts)+'</p>':'')+
+        (it.note?'<p class="note">'+hl(it.note,ts)+'</p>':'')+
+        '<div class="foot"><time>'+hl(fmt(it.at),ts)+' ・水やり '+w+'回</time><div class="acts">'+
+        '<button class="small water" data-a="water" data-id="'+it.id+'">💧 水やり</button>'+
+        '<button class="small" data-a="edit" data-id="'+it.id+'">編集</button>'+
+        '<button class="small'+(del?' danger':'')+'" data-a="del" data-id="'+it.id+'">'+(del?'本当に抜く？':'抜く')+'</button>'+
+        '</div></div></div></article>';
+    }).join("");
+    popId=null;
+  }
+
+  function resetForm(){Object.keys(F).forEach(function(k){F[k].value=""});editId=null;$("save").textContent="植える";$("cancel").hidden=true}
+  function find(id){return items.filter(function(x){return x.id===id})[0]}
+
+  $("save").onclick=function(){
+    var v={};Object.keys(F).forEach(function(k){v[k]=F[k].value.trim()});
+    if(!v.word&&!v.meaning&&!v.source&&!v.note){say("どれか1つ書くと植えられます。");return}
+    var it;
+    if(editId){it=find(editId);if(it){it.word=v.word;it.meaning=v.meaning;it.source=v.source;it.note=v.note}say("更新しました ✏️")}
+    else{it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:v.word,meaning:v.meaning,source:v.source,note:v.note,at:Date.now(),water:0};items.push(it);popId=it.id;say("植えました 🌱 ")}
+    if(it)write(it);
+    resetForm();render();F.word.focus();
+  };
+  $("cancel").onclick=function(){resetForm();say("")};
+
+  $("list").onclick=function(e){
+    var b=e.target.closest("button");if(!b)return;
+    var id=b.getAttribute("data-id"),a=b.getAttribute("data-a"),it=find(id);if(!it)return;
+    if(a==="water"){it.water=(it.water||0)+1;popId=id;write(it);render()}
+    else if(a==="edit"){
+      Object.keys(F).forEach(function(k){F[k].value=it[k]||""});
+      editId=id;$("save").textContent="更新する";$("cancel").hidden=false;say("編集中です");
+      window.scrollTo({top:0,behavior:"smooth"});F.word.focus();
+    }else if(a==="del"){
+      if(pendingDelete===id){items=items.filter(function(x){return x.id!==id});pendingDelete=null;if(editId===id)resetForm();remove(id);say("抜きました")}
+      else pendingDelete=id;
+      render();
+    }
+  };
+
+  ["q","d-from","d-to","sort"].forEach(function(id){$(id).addEventListener("input",function(){pendingDelete=null;render()})});
+  $("clear").onclick=function(){$("q").value="";$("d-from").value="";$("d-to").value="";render()};
+
+  $("export").onclick=function(){
+    var blob=new Blob([JSON.stringify(items,null,2)],{type:"application/json"});
+    var url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="kotoba-garden-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},1000);say("書き出しました");
+  };
+  $("import").onclick=function(){$("file").click()};
+  $("file").onchange=function(){
+    var f=this.files[0];if(!f)return;var r=new FileReader();
+    r.onload=function(){
+      try{
+        var a=JSON.parse(r.result);if(!Array.isArray(a))throw 0;
+        var have={};items.forEach(function(x){have[x.id]=1});var n=0;
+        a.forEach(function(x){if(x&&x.id&&!have[x.id]&&typeof x.at==="number"){var it={id:String(x.id),word:x.word||"",meaning:x.meaning||"",source:x.source||"",note:x.note||"",at:x.at,water:x.water||0};items.push(it);write(it);n++}});
+        render();say(n+"個を読み込みました");
+      }catch(e){say("読み込めませんでした。書き出したファイルを選んでください。")}
+    };
+    r.readAsText(f);this.value="";
+  };
+
+  items=loadLocal();render();where();
+  connect();
+})();
+</script>
+</body>
+</html>
