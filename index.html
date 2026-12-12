@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>ことばの庭</title>
-<meta name="claude:search" content="新しく知った言葉を植えて育てる、庭の形をした単語帳アプリ。言葉・意味・出典・補足を任意で入力して保存し、水やりボタンで植物が芽から花、木へ育つ。キーワードや日付で検索できる。言葉貯金やボキャブラリーノートに近い。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -36,6 +35,7 @@ h1{font:700 30px/1.3 var(--font);margin:0}
 h1 .sun{display:inline-block;animation:spin 24s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .lead{margin:2px 0 0;color:var(--sub);font-size:14px}
+.auth{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .chip{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:2px 14px;font-size:14px;font-weight:500}
 .panel{background:var(--surface);border:2px solid var(--line);border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 5px 0 var(--line)}
@@ -86,6 +86,7 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
 <div class="sky"><div class="in">
   <h1><span class="sun">☀️</span> ことばの庭</h1>
   <p class="lead">知った言葉を植えて、見返して水をやると育ちます。</p>
+  <div class="auth" id="auth"></div>
   <div class="stats"><span class="chip" id="s-total"></span><span class="chip" id="s-bloom"></span></div>
 </div></div>
 
@@ -128,10 +129,24 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
   <p class="where" id="where"></p>
 </div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* ▼ Firebaseコンソールで表示される設定値に置き換えてください */
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_APP_ID"
+};
+/* ▲ ここまで */
+
 (function(){
   var KEY="kotoba-note-v1", FLOWERS=["🌷","🌻","🌼","🌸","🌺","🪻"];
-  var items=[], editId=null, pendingDelete=null, col=null, popId=null;
+  var items=[], editId=null, pendingDelete=null, col=null, popId=null, user=null, unsub=null, app, auth, db;
+  var configured=!!firebaseConfig.apiKey&&firebaseConfig.apiKey.indexOf("PASTE")!==0;
   var $=function(id){return document.getElementById(id)};
   var F={word:$("f-word"),meaning:$("f-meaning"),source:$("f-source"),note:$("f-note")};
 
@@ -139,31 +154,50 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
   function loadLocal(){try{var a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
   function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
   function plain(it){return {word:it.word||"",meaning:it.meaning||"",source:it.source||"",note:it.note||"",at:it.at,water:it.water||0}}
-  function write(it){ if(col){col.doc(it.id).set(plain(it)).catch(function(){say("保存に失敗しました。もう一度試してください。")})} else saveLocal() }
-  function remove(id){ if(col){col.doc(id).delete().catch(function(){say("削除に失敗しました。")})} else saveLocal() }
+  function write(it){ if(col){setDoc(doc(col,it.id),plain(it)).catch(function(){say("保存に失敗しました。もう一度試してください。")})} else saveLocal() }
+  function remove(id){ if(col){deleteDoc(doc(col,id)).catch(function(){say("削除に失敗しました。")})} else saveLocal() }
 
-  function connect(){
-    Promise.all([claude.use("db"),claude.use("user")]).then(function(r){
-      var db=r[0],user=r[1]; if(!db||!user) return null;
-      return user.id().then(function(id){
-        if(!id) return null;
-        col=db.collection("data/users/"+id);
-        var migrated=false;
-        col.onSnapshot(function(snap){
-          var remote=snap.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o});
-          if(!snap.metadata.fromCache && !migrated){
-            migrated=true;
-            var have={};remote.forEach(function(x){have[x.id]=1});
-            var mine=items.filter(function(x){return !have[x.id]});
-            if(mine.length){mine.forEach(function(x){col.doc(x.id).set(plain(x))});remote=remote.concat(mine)}
-            try{localStorage.removeItem(KEY)}catch(e){}
-          }
-          items=remote; render(); where();
-        },function(){say("保存先につながりませんでした。この端末にだけ保存されます。");col=null;where()});
-      });
-    }).catch(function(){});
+  function authUI(){
+    var a=$("auth");
+    if(!configured){a.innerHTML='<span class="msg">Firebaseの設定がまだ入力されていません（ログインは使えません）</span>';return}
+    if(user){
+      a.innerHTML='<span class="chip">'+esc(user.displayName||user.email||"ログイン中")+'</span><button class="small" id="logout">ログアウト</button>';
+      $("logout").onclick=function(){signOut(auth)};
+    }else{
+      a.innerHTML='<button class="primary" id="login">Googleでログイン</button><span class="msg">ログインすると言葉が保存され、他の端末でも開けます</span>';
+      $("login").onclick=function(){signInWithPopup(auth,new GoogleAuthProvider()).catch(function(e){say("ログインできませんでした（"+(e.code||"error")+"）")})};
+    }
   }
-  function where(){$("where").textContent=col?"🔒 あなたのアカウントに自動で保存されています（別の端末でも開けます）":"この端末のブラウザにだけ保存されています。バックアップをおすすめします。"}
+  function where(){
+    $("where").textContent=user?"🔒 Googleアカウントに自動で保存されています（別の端末でも開けます）":"今はこの端末のブラウザにだけ保存されています。ログインすると安全に保存されます。";
+  }
+  function startSync(){
+    var pending=loadLocal(), migrated=false;
+    unsub=onSnapshot(col,function(snap){
+      var remote=snap.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o});
+      var have={};remote.forEach(function(x){have[x.id]=1});
+      var mine=pending.filter(function(x){return !have[x.id]});
+      if(!snap.metadata.fromCache&&!migrated){
+        migrated=true;
+        if(mine.length){
+          var bt=writeBatch(db);mine.forEach(function(x){bt.set(doc(col,x.id),plain(x))});
+          bt.commit().then(function(){pending=[];try{localStorage.removeItem(KEY)}catch(e){}}).catch(function(){say("この端末の言葉を移せませんでした。バックアップを書き出してください。")});
+        }else{pending=[];try{localStorage.removeItem(KEY)}catch(e){}}
+      }
+      items=remote.concat(mine);render();
+    },function(){say("保存先につながりませんでした。ネットワークとFirestoreのルールを確認してください。")});
+  }
+  function init(){
+    if(!configured){authUI();where();return}
+    app=initializeApp(firebaseConfig);auth=getAuth(app);
+    try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=getFirestore(app)}
+    onAuthStateChanged(auth,function(u){
+      user=u;if(unsub){unsub();unsub=null}
+      if(u){col=collection(db,"users",u.uid,"words");startSync()}
+      else{col=null;items=loadLocal();render()}
+      authUI();where();
+    });
+  }
 
   /* ---------- 表示 ---------- */
   function say(t){$("msg").textContent=t}
@@ -277,8 +311,8 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
     r.readAsText(f);this.value="";
   };
 
-  items=loadLocal();render();where();
-  connect();
+  items=loadLocal();render();where();authUI();
+  init();
 })();
 </script>
 </body>
