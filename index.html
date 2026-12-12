@@ -134,14 +134,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-/* ▼ Firebaseコンソールで表示される設定値に置き換えてください */
 const firebaseConfig = {
   apiKey: "AIzaSyDsfqOm097ssb87Sc93khnyt0melTFtNCc",
   authDomain: "wordgarden-bd3be.firebaseapp.com",
   projectId: "wordgarden-bd3be",
   appId: "1:355630981587:web:5592f75ae9eebb0c818f26"
 };
-/* ▲ ここまで */
 
 (function(){
   var KEY="kotoba-note-v1", FLOWERS=["🌷","🌻","🌼","🌸","🌺","🪻"];
